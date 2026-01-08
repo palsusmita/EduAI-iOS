@@ -9,11 +9,7 @@ import SwiftUI
 
 struct ChatView: View {
 
-    @State private var messages: [ChatMessage] = []
-    @State private var inputText = ""
-    @State private var isLoading = false
-
-    private let aiService = OllamaService()
+    @StateObject private var viewModel = ChatViewModel()
 
     var body: some View {
         VStack {
@@ -21,7 +17,7 @@ struct ChatView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 10) {
-                        ForEach(messages) { message in
+                        ForEach(viewModel.messages) { message in
                             ChatBubble(
                                 text: message.text,
                                 isUser: message.isUser
@@ -30,7 +26,7 @@ struct ChatView: View {
                         }
 
                         // AI typing indicator
-                        if isLoading {
+                        if viewModel.isLoading {
                             HStack {
                                 ProgressView()
                                 Text("AI is thinking…")
@@ -43,8 +39,8 @@ struct ChatView: View {
                     .padding(.top)
                 }
                 .background(Color(.systemGroupedBackground))
-                .onChange(of: messages.count) { _ in
-                    if let last = messages.last {
+                .onChange(of: viewModel.messages.count) { _ in
+                    if let last = viewModel.messages.last {
                         withAnimation {
                             proxy.scrollTo(last.id, anchor: .bottom)
                         }
@@ -56,21 +52,21 @@ struct ChatView: View {
 
             // Input bar
             HStack(spacing: 12) {
-                TextField("Ask something…", text: $inputText)
+                TextField("Ask something…", text: $viewModel.inputText)
                     .padding(12)
                     .background(Color(.systemGray6))
                     .cornerRadius(20)
 
                 Button {
-                    sendMessage()
+                    viewModel.sendMessage()
                 } label: {
                     Image(systemName: "paperplane.fill")
                         .foregroundColor(.white)
                         .padding(12)
-                        .background(inputText.isEmpty ? Color.gray : Color.blue)
+                        .background(viewModel.inputText.isEmpty ? Color.gray : Color.blue)
                         .clipShape(Circle())
                 }
-                .disabled(inputText.isEmpty)
+                .disabled(viewModel.inputText.isEmpty)
             }
             .padding()
             .background(Color(.systemBackground))
@@ -78,27 +74,5 @@ struct ChatView: View {
         .navigationTitle("EduAI")
         .navigationBarTitleDisplayMode(.inline)
     }
-
-    private func sendMessage() {
-        let text = inputText.trimmingCharacters(in: .whitespaces)
-        guard !text.isEmpty else { return }
-
-        messages.append(ChatMessage(text: text, isUser: true))
-        inputText = ""
-        isLoading = true
-
-        Task {
-            let reply = await aiService.send(prompt: text)
-            messages.append(ChatMessage(text: reply, isUser: false))
-            isLoading = false
-        }
-    }
 }
 
-import Foundation
-
-struct ChatMessage: Identifiable {
-    let id = UUID()
-    let text: String
-    let isUser: Bool
-}
